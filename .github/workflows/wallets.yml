@@ -27,7 +27,15 @@ env:
 jobs:
   macos:
     name: macOS (Apple Silicon)
-    runs-on: macos-14          # arm64. Do NOT change to macos-13 (Intel).
+    # macos-latest, NOT a pinned version. It was pinned to macos-14, GitHub
+    # retired that label, and every Wallets run from v30.2.3 to v30.4.3 was
+    # cancelled instantly -- no runner, no steps, 0 seconds -- so no macOS
+    # wallet has ever been published. A retired pin fails silently and looks
+    # like a build problem; macos-latest cannot retire.
+    #
+    # macos-latest is arm64 (it has been since macos-14), which is the
+    # requirement here. Do NOT pin to macos-13: that is Intel.
+    runs-on: macos-latest
     # The Homebrew dependency step intermittently HANGS (ftp.gnu.org stalls pulling
     # qt's from-source deps). Bound the whole job so a hang fails fast instead of
     # running to the 6h limit; the release still publishes from Linux+Windows below.
