@@ -4224,7 +4224,12 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
         LogDebug(BCLog::NET, "getheaders %d to %s from peer=%d\n", (pindex ? pindex->nHeight : -1), hashStop.IsNull() ? "end" : hashStop.ToString(), pfrom.GetId());
         for (; pindex; pindex = m_chainman.ActiveChain().Next(pindex))
         {
-            vHeaders.emplace_back(pindex->GetBlockHeader());
+            // A merge-mined header carries its AuxPoW only on disk; the block
+            // index does not store it, and serialising a header that claims
+            // AuxPoW without carrying one aborts the node.
+            const auto header{m_chainman.m_blockman.GetSerialisableHeader(*pindex)};
+            if (!header) { break; }
+            vHeaders.emplace_back(*header);
             if (--nLimit <= 0 || pindex->GetBlockHash() == hashStop)
                 break;
         }
@@ -5602,14 +5607,24 @@ bool PeerManagerImpl::SendMessages(CNode* pto)
                     pBestIndex = pindex;
                     if (fFoundStartingHeader) {
                         // add this to the headers message
-                        vHeaders.emplace_back(pindex->GetBlockHeader());
+                        // A merge-mined header carries its AuxPoW only on disk; the block
+                        // index does not store it, and serialising a header that claims
+                        // AuxPoW without carrying one aborts the node.
+                        const auto header{m_chainman.m_blockman.GetSerialisableHeader(*pindex)};
+                        if (!header) { fRevertToInv = true; break; }
+                        vHeaders.emplace_back(*header);
                     } else if (PeerHasHeader(&state, pindex)) {
                         continue; // keep looking for the first new block
                     } else if (pindex->pprev == nullptr || PeerHasHeader(&state, pindex->pprev)) {
                         // Peer doesn't have this header but they do have the prior one.
                         // Start sending headers.
                         fFoundStartingHeader = true;
-                        vHeaders.emplace_back(pindex->GetBlockHeader());
+                        // A merge-mined header carries its AuxPoW only on disk; the block
+                        // index does not store it, and serialising a header that claims
+                        // AuxPoW without carrying one aborts the node.
+                        const auto header{m_chainman.m_blockman.GetSerialisableHeader(*pindex)};
+                        if (!header) { fRevertToInv = true; break; }
+                        vHeaders.emplace_back(*header);
                     } else {
                         // Peer doesn't have this header or the prior one -- nothing will
                         // connect, so bail out.

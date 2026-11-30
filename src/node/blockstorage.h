@@ -413,6 +413,21 @@ public:
     /** Functions for disk access for blocks */
     bool ReadBlock(CBlock& block, const FlatFilePos& pos, const std::optional<uint256>& expected_hash) const;
     bool ReadBlock(CBlock& block, const CBlockIndex& index) const;
+
+    /**
+     * A header for `index` that is safe to serialise.
+     *
+     * CBlockIndex does not store the AuxPoW, so GetBlockHeader() on a
+     * merge-mined block returns a header whose nVersion claims AuxPoW while
+     * carrying none. Serialising that aborts the node on the assert in
+     * CBlockHeader's SERIALIZE_METHODS, and would anyway put a header on the
+     * wire that no peer can validate.
+     *
+     * Returns nullopt when the AuxPoW cannot be read back. The flag is part of
+     * nVersion and therefore part of the block hash, so it cannot be cleared
+     * to paper over a missing proof -- that would be a different block.
+     */
+    std::optional<CBlockHeader> GetSerialisableHeader(const CBlockIndex& index) const;
     bool ReadRawBlock(std::vector<std::byte>& block, const FlatFilePos& pos) const;
 
     bool ReadBlockUndo(CBlockUndo& blockundo, const CBlockIndex& index) const;

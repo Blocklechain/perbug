@@ -633,7 +633,12 @@ static RPCHelpMan getblockheader()
     if (!fVerbose)
     {
         DataStream ssBlock{};
-        ssBlock << pblockindex->GetBlockHeader();
+        const auto header{chainman.m_blockman.GetSerialisableHeader(*pblockindex)};
+        if (!header) {
+            throw JSONRPCError(RPC_MISC_ERROR,
+                               "Can't read the AuxPoW for this block from disk");
+        }
+        ssBlock << *header;
         std::string strHex = HexStr(ssBlock);
         return strHex;
     }

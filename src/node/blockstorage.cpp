@@ -134,7 +134,19 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                 pindexNew->nStatus        = diskindex.nStatus;
                 pindexNew->nTx            = diskindex.nTx;
 
-                if (!CheckProofOfWork(pindexNew->GetBlockHash(), pindexNew->nBits, consensusParams)) {
+                // A merge-mined block's OWN hash never meets nBits — the work
+                // is on the parent chain, and the full check needs the AuxPoW,
+                // which CBlockIndex does not store. Checking the hash here
+                // therefore fails for every AuxPoW block and aborts start-up
+                // with "Error loading block database".
+                //
+                // Skipping it is safe and does not change which blocks are
+                // accepted: this is the LOCAL index being reloaded, every entry
+                // in it was fully validated (AuxPoW and all) when it was first
+                // connected, and anything arriving over the network still goes
+                // through the complete check. Namecoin does the same.
+                if (!(pindexNew->nVersion & CPureBlockHeader::VERSION_AUXPOW) &&
+                    !CheckProofOfWork(pindexNew->GetBlockHash(), pindexNew->nBits, consensusParams)) {
                     LogError("%s: CheckProofOfWork failed: %s\n", __func__, pindexNew->ToString());
                     return false;
                 }
@@ -1017,8 +1029,18 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
 
     const auto block_hash{block.GetHash()};
 
-    // Check the header
-    if (!CheckProofOfWork(block_hash, block.nBits, GetConsensus())) {
+    // Check the header.
+    //
+    // The CBlockHeader overload, not the hash-only one: it resolves AuxPoW,
+    // verifying the parent block commits to this block and that the PARENT
+    // meets nBits. The hash-only form tests this block's own hash, which a
+    // merge-mined block never satisfies — so every read of a merge-mined
+    // block failed, and a wallet rescan silently skipped all of them.
+    //
+    // This is strictly stronger than what it replaces: identical for ordinary
+    // blocks, and an actual verification for merge-mined ones instead of a
+    // guaranteed failure.
+    if (!CheckProofOfWork(static_cast<const CBlockHeader&>(block), GetConsensus())) {
         LogError("Errors in block header at %s while reading block", pos.ToString());
         return false;
     }
@@ -1036,6 +1058,28 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
     }
 
     return true;
+}
+
+std::optional<CBlockHeader> BlockManager::GetSerialisableHeader(const CBlockIndex& index) const
+{
+    CBlockHeader header{index.GetBlockHeader()};
+    if (!header.IsAuxpow()) return header;
+
+    // Merge-mined: the proof is only on disk, never in the index.
+    CBlock block;
+    if (!ReadBlock(block, index)) {
+        LogError("%s: cannot read block %s to recover its AuxPoW; refusing to "
+                 "serialise an incomplete header\n",
+                 __func__, index.GetBlockHash().ToString());
+        return std::nullopt;
+    }
+    if (!block.auxpow) {
+        LogError("%s: block %s has the AuxPoW version flag but no AuxPoW on "
+                 "disk\n", __func__, index.GetBlockHash().ToString());
+        return std::nullopt;
+    }
+    header.auxpow = block.auxpow;
+    return header;
 }
 
 bool BlockManager::ReadBlock(CBlock& block, const CBlockIndex& index) const
