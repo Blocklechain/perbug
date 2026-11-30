@@ -145,7 +145,9 @@ bool BlockTreeDB::LoadBlockIndexGuts(const Consensus::Params& consensusParams, s
                 // in it was fully validated (AuxPoW and all) when it was first
                 // connected, and anything arriving over the network still goes
                 // through the complete check. Namecoin does the same.
-                if (!(pindexNew->nVersion & CPureBlockHeader::VERSION_AUXPOW) &&
+                CPureBlockHeader version_probe;
+                version_probe.nVersion = pindexNew->nVersion;
+                if (!version_probe.IsAuxpow() &&
                     !CheckProofOfWork(pindexNew->GetBlockHash(), pindexNew->nBits, consensusParams)) {
                     LogError("%s: CheckProofOfWork failed: %s\n", __func__, pindexNew->ToString());
                     return false;
@@ -1060,12 +1062,12 @@ bool BlockManager::ReadBlock(CBlock& block, const FlatFilePos& pos, const std::o
     return true;
 }
 
-std::optional<CBlockHeader> BlockManager::GetSerialisableHeader(const CBlockIndex& index) const
+std::optional<CBlockHeader> BlockManager::ReadBlockHeader(const CBlockIndex& index) const
 {
     CBlockHeader header{index.GetBlockHeader()};
     if (!header.IsAuxpow()) return header;
 
-    // Merge-mined: the proof is only on disk, never in the index.
+    // The proof only exists in the stored block, not in the block index.
     CBlock block;
     if (!ReadBlock(block, index)) {
         LogError("%s: cannot read block %s to recover its AuxPoW; refusing to "
@@ -1073,13 +1075,7 @@ std::optional<CBlockHeader> BlockManager::GetSerialisableHeader(const CBlockInde
                  __func__, index.GetBlockHash().ToString());
         return std::nullopt;
     }
-    if (!block.auxpow) {
-        LogError("%s: block %s has the AuxPoW version flag but no AuxPoW on "
-                 "disk\n", __func__, index.GetBlockHash().ToString());
-        return std::nullopt;
-    }
-    header.auxpow = block.auxpow;
-    return header;
+    return CBlockHeader{block};
 }
 
 bool BlockManager::ReadBlock(CBlock& block, const CBlockIndex& index) const

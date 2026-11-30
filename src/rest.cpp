@@ -247,7 +247,7 @@ static bool rest_headers(const std::any& context,
     case RESTResponseFormat::BINARY: {
         DataStream ssHeader{};
         for (const CBlockIndex *pindex : headers) {
-            const auto hdr{chainman.m_blockman.GetSerialisableHeader(*pindex)};
+            const auto hdr{chainman.m_blockman.ReadBlockHeader(*pindex)};
             if (!hdr) return RESTERR(req, HTTP_INTERNAL_SERVER_ERROR,
                                      "Can't read the AuxPoW for a block from disk");
             ssHeader << *hdr;
@@ -261,7 +261,7 @@ static bool rest_headers(const std::any& context,
     case RESTResponseFormat::HEX: {
         DataStream ssHeader{};
         for (const CBlockIndex *pindex : headers) {
-            const auto hdr{chainman.m_blockman.GetSerialisableHeader(*pindex)};
+            const auto hdr{chainman.m_blockman.ReadBlockHeader(*pindex)};
             if (!hdr) return RESTERR(req, HTTP_INTERNAL_SERVER_ERROR,
                                      "Can't read the AuxPoW for a block from disk");
             ssHeader << *hdr;

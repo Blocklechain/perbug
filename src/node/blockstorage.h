@@ -427,7 +427,7 @@ public:
      * nVersion and therefore part of the block hash, so it cannot be cleared
      * to paper over a missing proof -- that would be a different block.
      */
-    std::optional<CBlockHeader> GetSerialisableHeader(const CBlockIndex& index) const;
+    std::optional<CBlockHeader> ReadBlockHeader(const CBlockIndex& index) const;
     bool ReadRawBlock(std::vector<std::byte>& block, const FlatFilePos& pos) const;
 
     bool ReadBlockUndo(CBlockUndo& blockundo, const CBlockIndex& index) const;

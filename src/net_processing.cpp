@@ -4227,7 +4227,7 @@ void PeerManagerImpl::ProcessMessage(CNode& pfrom, const std::string& msg_type, 
             // A merge-mined header carries its AuxPoW only on disk; the block
             // index does not store it, and serialising a header that claims
             // AuxPoW without carrying one aborts the node.
-            const auto header{m_chainman.m_blockman.GetSerialisableHeader(*pindex)};
+            const auto header{m_chainman.m_blockman.ReadBlockHeader(*pindex)};
             if (!header) { break; }
             vHeaders.emplace_back(*header);
             if (--nLimit <= 0 || pindex->GetBlockHash() == hashStop)
@@ -5610,7 +5610,7 @@ bool PeerManagerImpl::SendMessages(CNode* pto)
                         // A merge-mined header carries its AuxPoW only on disk; the block
                         // index does not store it, and serialising a header that claims
                         // AuxPoW without carrying one aborts the node.
-                        const auto header{m_chainman.m_blockman.GetSerialisableHeader(*pindex)};
+                        const auto header{m_chainman.m_blockman.ReadBlockHeader(*pindex)};
                         if (!header) { fRevertToInv = true; break; }
                         vHeaders.emplace_back(*header);
                     } else if (PeerHasHeader(&state, pindex)) {
@@ -5622,7 +5622,7 @@ bool PeerManagerImpl::SendMessages(CNode* pto)
                         // A merge-mined header carries its AuxPoW only on disk; the block
                         // index does not store it, and serialising a header that claims
                         // AuxPoW without carrying one aborts the node.
-                        const auto header{m_chainman.m_blockman.GetSerialisableHeader(*pindex)};
+                        const auto header{m_chainman.m_blockman.ReadBlockHeader(*pindex)};
                         if (!header) { fRevertToInv = true; break; }
                         vHeaders.emplace_back(*header);
                     } else {

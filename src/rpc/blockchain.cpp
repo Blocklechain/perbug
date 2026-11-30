@@ -633,7 +633,7 @@ static RPCHelpMan getblockheader()
     if (!fVerbose)
     {
         DataStream ssBlock{};
-        const auto header{chainman.m_blockman.GetSerialisableHeader(*pblockindex)};
+        const auto header{chainman.m_blockman.ReadBlockHeader(*pblockindex)};
         if (!header) {
             throw JSONRPCError(RPC_MISC_ERROR,
                                "Can't read the AuxPoW for this block from disk");
